@@ -5,3 +5,4 @@ target/
 .env
 plots/
 .DS_Store
+/src/test/
