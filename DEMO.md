@@ -43,7 +43,7 @@ to the main menu; re-enter the submenu for the next action.
 | 11. Visibility and revocation | A sets L PUBLIC; C views/reviews it. Switch L back to SHARED: B sees only B's review and A sees all. Set PRIVATE and try B's contents/statistics. Return to SHARED. Unshare B via 2 > 9, verify denial, then regrant. | Visibility tags update; public access includes C without friendship; private overrides grants. Review and statistics permissions follow the submitted design. |
 | 12. Friendship removal | While L is SHARED, A removes B with 3 > 7. B tries contents/statistics, then uses remembered L in 2 > 10 to read/edit R. Immediately resend friendship. | Access revoked; author retains own review access; immediate request refused. FriendshipHandler.removeFriend updates connection and deletes both-direction grants atomically. |
 | 13. Cooldown/rejection | Wait five real minutes while doing step 14; resend in reverse and accept. Verify L still inaccessible until explicitly reshared. Have A request C, C reject with 3 > 6; retry immediately, then after five minutes. | Same connection row reused in reverse; old grants not restored. Rejection and deletion both impose cooldown. Do not edit timestamps on the VM. |
-| 14. Full historical data | On A's account create a separate portfolio or list holding two symbols found in VM_CHECKS.md (e.g. AAPL/MSFT if present). Use small quantities and sufficient deposits. Request statistics for one year, then the dataset's full interval; repeat. Plot a held symbol's history and prediction. | Queries include actual historical data and new prices through AllDailyPrice. Record duration/results; no SQL error, valid SVGs. Full-dataset performance remains a VM validation item. |
+| 14. Full historical data | On A's account create a separate portfolio or list holding two symbols found in VM_CHECKS.md (e.g. AAPL/MSFT if present). Use small quantities and sufficient deposits. Request statistics for one year, then the dataset's full interval; repeat. Plot a held symbol's history and prediction. | Queries include actual historical data and new prices through AllDailyPrice. Check the results; no SQL error, valid SVGs. Verify full-dataset results on the VM. |
 | 15. Deletion | Author deletes a review with 2 > 10 action 3. Recreate it; A deletes it as list creator. Recreate again and delete L via 2 > 3. | Both permitted deletions succeed; non-author/non-creator deletion fails. List deletion cascades to items, grants and reviews. Show ReviewHandler.deleteReview and sql/social_schema.sql foreign keys. |
 
 Undefined statistics (one observation, zero variance or zero mean as applicable)
@@ -72,8 +72,8 @@ count need an application restart.
 
 ## Submission checks
 
-- Production has 37 Java files, pom.xml, runProgram.sh, the two core SQL scripts,
-  sql/social_schema.sql, and these usage guides.
+- The code ZIP has 38 Java files, pom.xml, runProgram.sh, the two core SQL scripts,
+  sql/social_schema.sql, and README.md.
 - Yifan's 14 original Java files and both SQL files are unchanged.
 - sql/social_schema.sql is unchanged from the original pre-merge project.
 - All required menu routes above exist. Optional GUI, live quote feeds, alternative
