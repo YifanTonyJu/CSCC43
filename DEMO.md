@@ -72,7 +72,7 @@ count need an application restart.
 
 ## Submission checks
 
-- Production has 32 Java files, pom.xml, runProgram.sh, the two core SQL scripts,
+- Production has 37 Java files, pom.xml, runProgram.sh, the two core SQL scripts,
   sql/social_schema.sql, and these usage guides.
 - Yifan's 14 original Java files and both SQL files are unchanged.
 - sql/social_schema.sql is unchanged from the original pre-merge project.
