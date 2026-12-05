@@ -16,7 +16,7 @@ connection settings:
 
 ```sh
 psql -X -v ON_ERROR_STOP=1 -d cscc43_project -f sql/schema.sql
-psql -X -v ON_ERROR_STOP=1 -d cscc43_project -f social_schema.sql
+psql -X -v ON_ERROR_STOP=1 -d cscc43_project -f sql/social_schema.sql
 ```
 
 The shared VM already has the schema. Do not run these scripts there.

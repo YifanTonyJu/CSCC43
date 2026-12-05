@@ -83,7 +83,7 @@ ROLLBACK;
 \q
 ```
 
-Compare columns/types/keys against sql/schema.sql and social_schema.sql. Expect all
+Compare columns/types/keys against sql/schema.sql and sql/social_schema.sql. Expect all
 eleven relations, the UNION view, the unordered unique connection index, positive
 share/cash constraints, identity IDs, review uniqueness/length constraints and
 stock-list child cascades. Application SQL uses the normal search path.
