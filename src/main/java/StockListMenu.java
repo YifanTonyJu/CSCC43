@@ -1,4 +1,5 @@
 import java.sql.SQLException;
+import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 
@@ -16,7 +17,18 @@ class StockListMenu {
   void show() throws SQLException {
     for (StockList list : user.getAccessibleLists())
       io.println(list.listId + " | " + list.name + " | " + list.visibility + " | creator " + list.creatorId);
-    io.println("1. Create list, 2. View contents, 3. Delete list, 4. Add stock, 5. Update quantity, 6. Remove stock, 7. Visibility, 8. Share, 9. Unshare, 10. Reviews, 11. Statistics, 0. Back");
+    io.println("1. Create list\n"
+        + "2. View contents\n"
+        + "3. Delete list\n"
+        + "4. Add stock\n"
+        + "5. Update quantity\n"
+        + "6. Remove stock\n"
+        + "7. Visibility\n"
+        + "8. Share\n"
+        + "9. Unshare\n"
+        + "10. Reviews\n"
+        + "11. Statistics\n"
+        + "0. Back");
     String choice = io.read("Choice");
     if (choice.equals("0")) return;
     if (choice.equals("1")) {
@@ -38,10 +50,19 @@ class StockListMenu {
       case "6": io.result(user.removeStock(id, io.read("Symbol"))); break;
       case "7": io.result(user.changeVisibility(id, Visibility.valueOf(io.read("PRIVATE, SHARED or PUBLIC").toUpperCase(Locale.ROOT)))); break;
       case "8":
-        io.result(user.shareWithFriend(id, user.findUser(io.read("Friend username"))));
+        io.result(user.shareWithFriend(id, user.findUser(io.readUsername("Friend username"))));
         io.println("Sharing permissions take effect when the list visibility is SHARED");
         break;
-      case "9": io.result(user.revokeAccess(id, user.findUser(io.read("Username")))); break;
+      case "9":
+        List<String> usernames = user.getSharingUsernames(id);
+        if (usernames.isEmpty()) {
+          io.println("No sharing grants for this list");
+          break;
+        }
+        io.println("Sharing grants:");
+        for (String username : usernames) io.println(username);
+        io.result(user.revokeAccess(id, user.findUser(io.readUsername("Username to unshare"))));
+        break;
       case "11": stockMenu.statistics(id, false); break;
       case "10": reviewMenu(id); break;
       default: io.println("Please enter a valid input");
@@ -51,7 +72,10 @@ class StockListMenu {
   private void reviewMenu(int id) throws SQLException {
     for (Review review : user.getVisibleReviews(id))
       io.println(review.reviewId + " | author " + review.reviewerId + " | " + review.text);
-    io.println("1. Add review, 2. Edit review, 3. Delete review, 0. Back");
+    io.println("1. Add review\n"
+        + "2. Edit review\n"
+        + "3. Delete review\n"
+        + "0. Back");
     String choice = io.read("Choice");
     switch (choice) {
       case "1":

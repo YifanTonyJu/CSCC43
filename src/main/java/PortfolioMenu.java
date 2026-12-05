@@ -17,7 +17,18 @@ class PortfolioMenu {
   void show() throws SQLException, IOException {
     for (Portfolio portfolio : user.getPortfolios())
       io.println(portfolio.portfolioId() + " | " + portfolio.name() + " | cash " + portfolio.cashBalance());
-    io.println("1. Create, 2. View, 3. Delete, 4. Deposit, 5. Withdraw, 6. Buy, 7. Sell, 8. Transfer, 9. Holding history, 10. Holding prediction, 11. Statistics, 0. Back");
+    io.println("1. Create\n"
+        + "2. View\n"
+        + "3. Delete\n"
+        + "4. Deposit\n"
+        + "5. Withdraw\n"
+        + "6. Buy\n"
+        + "7. Sell\n"
+        + "8. Transfer\n"
+        + "9. Holding history\n"
+        + "10. Holding prediction\n"
+        + "11. Statistics\n"
+        + "0. Back");
     String choice = io.read("Choice");
     if (choice.equals("0")) return;
     if (choice.equals("1")) {

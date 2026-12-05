@@ -20,11 +20,19 @@ class ConsoleIO {
   }
 
   String read(String prompt) {
-    out.println(prompt + ":");
-    String value = scanner.nextLine();
+    String value = readLine(prompt);
     if (value.equals("exit")) throw new NoSuchElementException();
     if (value.equals("logout")) throw new LoggedOut();
     return value;
+  }
+
+  String readUsername(String prompt) {
+    return readLine(prompt);
+  }
+
+  private String readLine(String prompt) {
+    out.println(prompt + ":");
+    return scanner.nextLine();
   }
 
   String readPassword() {

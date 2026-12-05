@@ -180,6 +180,10 @@ public class User {
     return lists.shareWithFriend(requireLogin(), listId, friendId);
   }
 
+  public List<String> getSharingUsernames(int listId) throws SQLException {
+    return lists.getSharingUsernames(requireLogin(), listId);
+  }
+
   public boolean revokeAccess(int listId, int friendId) throws SQLException {
     return lists.revokeAccess(requireLogin(), listId, friendId);
   }

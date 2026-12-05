@@ -59,7 +59,14 @@ public class Main {
           continue;
         }
         io.println("Signed in as " + user.getUsername());
-        io.println("1. Portfolio, 2. Stock lists, 3. Friends, 4. Add stock entry, 5. History, 6. Predictions, logout. Logout, exit. Exit");
+        io.println("1. Portfolio\n"
+            + "2. Stock lists\n"
+            + "3. Friends\n"
+            + "4. Add stock entry\n"
+            + "5. History\n"
+            + "6. Predictions\n"
+            + "logout. Logout\n"
+            + "exit. Exit");
         switch (io.read("Choice")) {
           case "1": portfolioMenu.show(); break;
           case "2": stockListMenu.show(); break;
@@ -92,13 +99,15 @@ public class Main {
   }
 
   private void signInMenu() throws SQLException {
-    io.println("1. Sign in, 2. Register, exit. Exit");
+    io.println("1. Sign in\n"
+        + "2. Register\n"
+        + "exit. Exit");
     String choice = io.read("Choice");
     if (choice.equals("1")) {
-      String name = io.read("Username");
+      String name = io.readUsername("Username");
       io.println(user.login(name, io.readPassword()) ? "Signed in" : "Invalid username or password");
     } else if (choice.equals("2")) {
-      String name = io.read("Username");
+      String name = io.readUsername("Username");
       String email = io.read("Email");
       io.println(user.register(name, email, io.readPassword()) ?
           "Registered and signed in" : "Username or email already exists");

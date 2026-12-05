@@ -164,6 +164,30 @@ public class StockListHandler {
   }
 
   /*
+   * List the explicit sharing grants for a list owned by this user.
+   */
+  public List<String> getSharingUsernames(int userId, int listId) throws SQLException {
+    String sql =
+        "SELECT u.username FROM stocklist l "
+            + "LEFT JOIN stocklistaccess a ON a.list_id = l.list_id "
+            + "LEFT JOIN \"User\" u ON u.user_id = a.user_id "
+            + "WHERE l.list_id = ? AND l.creator_id = ? ORDER BY u.username";
+    List<String> usernames = new ArrayList<>();
+    try (PreparedStatement statement = connection.prepareStatement(sql)) {
+      statement.setInt(1, listId);
+      statement.setInt(2, userId);
+      try (ResultSet rows = statement.executeQuery()) {
+        if (!rows.next()) throw new SecurityException("List is missing or not owned by you");
+        do {
+          String username = rows.getString("username");
+          if (username != null) usernames.add(username);
+        } while (rows.next());
+      }
+    }
+    return usernames;
+  }
+
+  /*
    * Remove one user's sharing permission
    */
   public boolean revokeAccess(int userId, int listId, int friendId) throws SQLException {

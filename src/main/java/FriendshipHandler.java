@@ -196,16 +196,17 @@ public class FriendshipHandler {
    */
   public List<FriendRequest> getIncomingRequests(int userId) throws SQLException {
     String getRequestsSql =
-        "SELECT requester_id, recipient_id, requested_at FROM connection "
-            + "WHERE recipient_id = ? AND status = 'PENDING' "
-            + "ORDER BY requested_at, requester_id, recipient_id";
+        "SELECT c.requester_id, c.recipient_id, c.requested_at, u.username "
+            + "FROM connection c JOIN \"User\" u ON u.user_id = c.requester_id "
+            + "WHERE c.recipient_id = ? AND c.status = 'PENDING' "
+            + "ORDER BY c.requested_at, c.requester_id, c.recipient_id";
     List<FriendRequest> requests = new ArrayList<>();
     try (PreparedStatement statement = connection.prepareStatement(getRequestsSql)) {
       statement.setInt(1, userId);
       try (ResultSet rows = statement.executeQuery()) {
         while (rows.next()) {
           requests.add(new FriendRequest(rows.getInt("requester_id"), rows.getInt("recipient_id"),
-              rows.getObject("requested_at", OffsetDateTime.class)));
+              rows.getString("username"), rows.getObject("requested_at", OffsetDateTime.class)));
         }
       }
     }
@@ -217,16 +218,17 @@ public class FriendshipHandler {
    */
   public List<FriendRequest> getOutgoingRequests(int userId) throws SQLException {
     String getRequestsSql =
-        "SELECT requester_id, recipient_id, requested_at FROM connection "
-            + "WHERE requester_id = ? AND status = 'PENDING' "
-            + "ORDER BY requested_at, requester_id, recipient_id";
+        "SELECT c.requester_id, c.recipient_id, c.requested_at, u.username "
+            + "FROM connection c JOIN \"User\" u ON u.user_id = c.recipient_id "
+            + "WHERE c.requester_id = ? AND c.status = 'PENDING' "
+            + "ORDER BY c.requested_at, c.requester_id, c.recipient_id";
     List<FriendRequest> requests = new ArrayList<>();
     try (PreparedStatement statement = connection.prepareStatement(getRequestsSql)) {
       statement.setInt(1, userId);
       try (ResultSet rows = statement.executeQuery()) {
         while (rows.next()) {
           requests.add(new FriendRequest(rows.getInt("requester_id"), rows.getInt("recipient_id"),
-              rows.getObject("requested_at", OffsetDateTime.class)));
+              rows.getString("username"), rows.getObject("requested_at", OffsetDateTime.class)));
         }
       }
     }
