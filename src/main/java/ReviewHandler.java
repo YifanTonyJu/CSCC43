@@ -80,7 +80,7 @@ public class ReviewHandler {
   }
 
   /*
-   * Public reviews are visible to all; other reviews only to their author and list creator
+   * Everyone can see public reviews. Only the author and list creator can see other reviews.
    */
   public List<Review> getVisibleReviews(int userId, int listId) throws SQLException {
     String getReviewsSql =

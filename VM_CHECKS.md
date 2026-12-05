@@ -89,17 +89,17 @@ share/cash constraints, identity IDs, review uniqueness/length constraints and
 stock-list child cascades. Application SQL uses the normal search path.
 
 SELECT is needed on all project tables/view. Account, portfolio and social
-operations need their shown INSERT/UPDATE/DELETE privileges; stock/new-price
+operations need their shown INSERT/UPDATE/DELETE privileges. Stock/new-price
 entry needs INSERT, and explicit FOR UPDATE locks need the appropriate UPDATE
 privilege on locked tables. All four identity sequences need USAGE. Historical
-prices need SELECT only; no application operation writes them.
+prices need SELECT only because the application reads them.
 
 Expect populated five-year history and zero cross-source duplicates. Compare row
 count, date bounds and a few stock/date/close samples with the supplied CSV/dataset
-handout; a nonempty table alone does not prove a correct import. Combined count
+handout. Combined count
 should equal historical plus new counts when their keys are disjoint. Investigate
 unusable closes before the demonstration. Reserved demo symbols must return no
-rows; otherwise choose fresh names. These commands do not change data.
+rows. Choose fresh names if either symbol exists. These commands do not change data.
 
 ## Deploy and run without replacing an existing checkout
 
@@ -141,4 +141,4 @@ open ./cscc43-demo-plots
 Open an actual SVG in a browser and inspect dates, price labels and actual versus
 prediction series. Do not count file creation alone as a visual verification.
 Log out and unset CSCC43_DB_PASSWORD after the run. Keep a record of the demo
-accounts/symbols; do not bulk-delete shared rows or change cooldown timestamps.
+accounts/symbols. Do not bulk-delete shared rows or change cooldown timestamps.
