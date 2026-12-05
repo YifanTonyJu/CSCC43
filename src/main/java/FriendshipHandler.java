@@ -2,7 +2,6 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
-import java.sql.Savepoint;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -19,71 +18,37 @@ public class FriendshipHandler {
    */
   public boolean makeRequest(int senderId, int recipientId) throws SQLException {
     if (senderId == recipientId) return false;
-    boolean ownTransaction = connection.getAutoCommit();
-    Savepoint start = null;
-    if (ownTransaction) connection.setAutoCommit(false);
-    else start = connection.setSavepoint();
-
-    try {
-      // First try to create the request. The unique index handles simultaneous requests.
-      boolean result;
-      String sendRequestSql =
+    try (Transaction transaction = new Transaction(connection)) {
+      String insertSql =
           "INSERT INTO connection (requester_id, recipient_id, status) "
               + "VALUES (?, ?, 'PENDING') ON CONFLICT DO NOTHING";
-      try (PreparedStatement statement = connection.prepareStatement(sendRequestSql)) {
+      boolean sent;
+      try (PreparedStatement statement = connection.prepareStatement(insertSql)) {
         statement.setInt(1, senderId);
         statement.setInt(2, recipientId);
-        result = statement.executeUpdate() == 1;
+        sent = statement.executeUpdate() == 1;
       }
 
-      if (!result) {
-        // Lock the existing pair before checking its state and cooldown
-        String getRequestSql =
-            "SELECT status, resolved_at <= CURRENT_TIMESTAMP - INTERVAL '5 minutes' AS ready "
-                + "FROM connection WHERE (requester_id = ? AND recipient_id = ?) "
-                + "OR (requester_id = ? AND recipient_id = ?) FOR UPDATE";
-        boolean canSend = false;
-        try (PreparedStatement statement = connection.prepareStatement(getRequestSql)) {
+      if (!sent) {
+        // UPDATE locks the pair and rechecks the cooldown after a concurrent resend.
+        String resendSql =
+            "UPDATE connection SET requester_id = ?, recipient_id = ?, status = 'PENDING', "
+                + "requested_at = CURRENT_TIMESTAMP, resolved_at = NULL, updated_at = CURRENT_TIMESTAMP "
+                + "WHERE ((requester_id = ? AND recipient_id = ?) OR (requester_id = ? AND recipient_id = ?)) "
+                + "AND status IN ('REJECTED', 'DELETED') "
+                + "AND resolved_at <= CURRENT_TIMESTAMP - INTERVAL '5 minutes'";
+        try (PreparedStatement statement = connection.prepareStatement(resendSql)) {
           statement.setInt(1, senderId);
           statement.setInt(2, recipientId);
-          statement.setInt(3, recipientId);
-          statement.setInt(4, senderId);
-          try (ResultSet rows = statement.executeQuery()) {
-            if (rows.next()) {
-              String status = rows.getString("status");
-              canSend = (status.equals("REJECTED") || status.equals("DELETED")) && rows.getBoolean("ready");
-            }
-          }
-        }
-
-        if (canSend) {
-          String resendRequestSql =
-              "UPDATE connection SET requester_id = ?, recipient_id = ?, status = 'PENDING', "
-                  + "requested_at = CURRENT_TIMESTAMP, resolved_at = NULL, updated_at = CURRENT_TIMESTAMP "
-                  + "WHERE (requester_id = ? AND recipient_id = ?) OR (requester_id = ? AND recipient_id = ?)";
-          try (PreparedStatement statement = connection.prepareStatement(resendRequestSql)) {
-            statement.setInt(1, senderId);
-            statement.setInt(2, recipientId);
-            statement.setInt(3, senderId);
-            statement.setInt(4, recipientId);
-            statement.setInt(5, recipientId);
-            statement.setInt(6, senderId);
-            result = statement.executeUpdate() == 1;
-          }
+          statement.setInt(3, senderId);
+          statement.setInt(4, recipientId);
+          statement.setInt(5, recipientId);
+          statement.setInt(6, senderId);
+          sent = statement.executeUpdate() == 1;
         }
       }
-      if (ownTransaction) connection.commit();
-      else connection.releaseSavepoint(start);
-      return result;
-    } catch (SQLException | RuntimeException e) {
-      if (ownTransaction) connection.rollback();
-      else {
-        connection.rollback(start);
-        connection.releaseSavepoint(start);
-      }
-      throw e;
-    } finally {
-      if (ownTransaction) connection.setAutoCommit(true);
+      transaction.commit();
+      return sent;
     }
   }
 
@@ -121,12 +86,7 @@ public class FriendshipHandler {
    * Remove a friend and all sharing permissions between the two users
    */
   public boolean removeFriend(int userId, int friendId) throws SQLException {
-    boolean ownTransaction = connection.getAutoCommit();
-    Savepoint start = null;
-    if (ownTransaction) connection.setAutoCommit(false);
-    else start = connection.setSavepoint();
-
-    try {
+    try (Transaction transaction = new Transaction(connection)) {
       // This update locks the friendship row until the transaction ends
       String removeFriendSql =
           "UPDATE connection SET status = 'DELETED', resolved_at = CURRENT_TIMESTAMP, "
@@ -155,18 +115,8 @@ public class FriendshipHandler {
           statement.executeUpdate();
         }
       }
-      if (ownTransaction) connection.commit();
-      else connection.releaseSavepoint(start);
+      transaction.commit();
       return result;
-    } catch (SQLException | RuntimeException e) {
-      if (ownTransaction) connection.rollback();
-      else {
-        connection.rollback(start);
-        connection.releaseSavepoint(start);
-      }
-      throw e;
-    } finally {
-      if (ownTransaction) connection.setAutoCommit(true);
     }
   }
 
@@ -200,17 +150,7 @@ public class FriendshipHandler {
             + "FROM connection c JOIN \"User\" u ON u.user_id = c.requester_id "
             + "WHERE c.recipient_id = ? AND c.status = 'PENDING' "
             + "ORDER BY c.requested_at, c.requester_id, c.recipient_id";
-    List<FriendRequest> requests = new ArrayList<>();
-    try (PreparedStatement statement = connection.prepareStatement(getRequestsSql)) {
-      statement.setInt(1, userId);
-      try (ResultSet rows = statement.executeQuery()) {
-        while (rows.next()) {
-          requests.add(new FriendRequest(rows.getInt("requester_id"), rows.getInt("recipient_id"),
-              rows.getString("username"), rows.getObject("requested_at", OffsetDateTime.class)));
-        }
-      }
-    }
-    return requests;
+    return getRequests(userId, getRequestsSql);
   }
 
   /*
@@ -222,8 +162,12 @@ public class FriendshipHandler {
             + "FROM connection c JOIN \"User\" u ON u.user_id = c.recipient_id "
             + "WHERE c.requester_id = ? AND c.status = 'PENDING' "
             + "ORDER BY c.requested_at, c.requester_id, c.recipient_id";
+    return getRequests(userId, getRequestsSql);
+  }
+
+  private List<FriendRequest> getRequests(int userId, String sql) throws SQLException {
     List<FriendRequest> requests = new ArrayList<>();
-    try (PreparedStatement statement = connection.prepareStatement(getRequestsSql)) {
+    try (PreparedStatement statement = connection.prepareStatement(sql)) {
       statement.setInt(1, userId);
       try (ResultSet rows = statement.executeQuery()) {
         while (rows.next()) {

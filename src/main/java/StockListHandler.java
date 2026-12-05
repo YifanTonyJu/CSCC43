@@ -2,7 +2,6 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
-import java.sql.Savepoint;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -114,12 +113,7 @@ public class StockListHandler {
    */
   public boolean shareWithFriend(int userId, int listId, int friendId) throws SQLException {
     if (userId == friendId) return false;
-    boolean ownTransaction = connection.getAutoCommit();
-    Savepoint start = null;
-    if (ownTransaction) connection.setAutoCommit(false);
-    else start = connection.setSavepoint();
-
-    try {
+    try (Transaction transaction = new Transaction(connection)) {
       // Lock the pair first, in the same order as removeFriend
       String getFriendSql =
           "SELECT status FROM connection WHERE "
@@ -148,18 +142,8 @@ public class StockListHandler {
           result = statement.executeUpdate() == 1;
         }
       }
-      if (ownTransaction) connection.commit();
-      else connection.releaseSavepoint(start);
+      transaction.commit();
       return result;
-    } catch (SQLException | RuntimeException e) {
-      if (ownTransaction) connection.rollback();
-      else {
-        connection.rollback(start);
-        connection.releaseSavepoint(start);
-      }
-      throw e;
-    } finally {
-      if (ownTransaction) connection.setAutoCommit(true);
     }
   }
 

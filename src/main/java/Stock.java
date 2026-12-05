@@ -1,7 +1,6 @@
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
-import java.sql.Savepoint;
 import java.time.LocalDate;
 
 public class Stock {
@@ -22,12 +21,7 @@ public class Stock {
         low < 0 || high > Float.MAX_VALUE || low > Math.min(open, close) ||
         high < Math.max(open, close) || volume < 0)
       throw new IllegalArgumentException("Invalid daily price values");
-    boolean ownTransaction = connection.getAutoCommit();
-    Savepoint start = null;
-    if (ownTransaction) connection.setAutoCommit(false);
-    else start = connection.setSavepoint();
-
-    try {
+    try (Transaction transaction = new Transaction(connection)) {
       try (PreparedStatement statement = connection.prepareStatement("INSERT INTO stock(symbol) VALUES (?) ON CONFLICT DO NOTHING")) {
         statement.setString(1, symbol);
         statement.executeUpdate();
@@ -39,18 +33,8 @@ public class Stock {
       }
       boolean result = DailyPriceEntry.record(connection, symbol, date,
           (float)open, (float)high, (float)low, (float)close, volume);
-      if (ownTransaction) connection.commit();
-      else connection.releaseSavepoint(start);
+      transaction.commit();
       return result;
-    } catch (SQLException | RuntimeException e) {
-      if (ownTransaction) connection.rollback();
-      else {
-        connection.rollback(start);
-        connection.releaseSavepoint(start);
-      }
-      throw e;
-    } finally {
-      if (ownTransaction) connection.setAutoCommit(true);
     }
   }
 }

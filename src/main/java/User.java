@@ -59,33 +59,21 @@ public class User {
       throw new IllegalArgumentException("Enter a username and email address");
     if (!connection.getAutoCommit()) throw new SQLException("Finish the current transaction before registering");
     String hash = Passwords.hash(password);
-    connection.setAutoCommit(false);
     int id;
-    try {
+    try (Transaction transaction = new Transaction(connection)) {
       String addUserSql =
-          "INSERT INTO \"User\" (username, email, password_hash) VALUES (?, ?, ?) RETURNING user_id";
+          "INSERT INTO \"User\" (username, email, password_hash) VALUES (?, ?, ?) ON CONFLICT DO NOTHING RETURNING user_id";
       try (PreparedStatement statement = connection.prepareStatement(addUserSql)) {
         statement.setString(1, name);
         statement.setString(2, email);
         statement.setString(3, hash);
         try (ResultSet rows = statement.executeQuery()) {
-          rows.next();
+          if (!rows.next()) return false;
           id = rows.getInt(1);
         }
       }
-      String addPortfolioSql =
-          "INSERT INTO portfolio (owner_id, name, cash_balance) VALUES (?, 'Default', 0)";
-      try (PreparedStatement statement = connection.prepareStatement(addPortfolioSql)) {
-        statement.setInt(1, id);
-        statement.executeUpdate();
-      }
-      connection.commit();
-    } catch (SQLException | RuntimeException e) {
-      connection.rollback();
-      if (e instanceof SQLException && "23505".equals(((SQLException)e).getSQLState())) return false;
-      throw e;
-    } finally {
-      connection.setAutoCommit(true);
+      Portfolio.create(connection, id, "Default");
+      transaction.commit();
     }
     userId = id;
     username = name;

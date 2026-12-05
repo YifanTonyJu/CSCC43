@@ -3,7 +3,6 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
-import java.sql.Savepoint;
 import java.util.List;
 
 /*
@@ -65,11 +64,7 @@ public final class PortfolioHandler {
    * Deletes an owned portfolio, keeping at least one portfolio for the account.
    */
   public boolean deletePortfolio(int userId, int portfolioId) throws SQLException {
-    boolean ownTransaction = connection.getAutoCommit();
-    Savepoint start = null;
-    if (ownTransaction) connection.setAutoCommit(false);
-    else start = connection.setSavepoint();
-    try {
+    try (Transaction transaction = new Transaction(connection)) {
       // Serialize deletions for this owner so two deletions cannot remove the last portfolio.
       String getUserSql = "SELECT user_id FROM \"User\" WHERE user_id = ? FOR UPDATE";
       try (PreparedStatement statement = connection.prepareStatement(getUserSql)) {
@@ -99,18 +94,8 @@ public final class PortfolioHandler {
           }
         }
       }
-      if (ownTransaction) connection.commit();
-      else connection.releaseSavepoint(start);
+      transaction.commit();
       return deleted;
-    } catch (SQLException | RuntimeException failure) {
-      if (ownTransaction) connection.rollback();
-      else {
-        connection.rollback(start);
-        connection.releaseSavepoint(start);
-      }
-      throw failure;
-    } finally {
-      if (ownTransaction) connection.setAutoCommit(true);
     }
   }
 }
