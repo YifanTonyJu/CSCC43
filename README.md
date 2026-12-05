@@ -1,91 +1,66 @@
 # CSCC43 Stock Social Network
 
-Built on YifanTonyJu/CSCC43 main at b8ad3c8. The original 14 production Java
-files, sql/schema.sql and sql/load_history.sql are unchanged. The application
-adds authentication, social handlers, price plots and a console menu around
-that portfolio and statistics module.
+Java/JDBC application for portfolios, stock statistics, friendships, shared stock
+lists and reviews, with historical price plots and linear-regression predictions.
 
-## Build and run
+## Prerequisites
 
-Use JDK 21 or newer and Maven. Compilation targets Java 21.
+- JDK 21 or newer, Maven, and PostgreSQL.
+- A database login with access to the project tables, view and identity sequences.
+- Docker Desktop only for the local automated tests.
+
+## Database and startup
+
+For a **new, empty database**, apply the schema in this order using your psql
+connection settings:
 
 ```sh
-mvn -Dmaven.test.skip=true package
+psql -X -v ON_ERROR_STOP=1 -d cscc43_project -f sql/schema.sql
+psql -X -v ON_ERROR_STOP=1 -d cscc43_project -f social_schema.sql
+```
+
+The shared VM already has the schema. Do not run these scripts there.
+For a fresh installation, sql/load_history.sql imports the course CSV from
+/data/SP500History.csv on the database server. Load it once, before new price
+entry. See [VM checks](VM_CHECKS.md) for existing-database verification.
+
+Set the following variables (bash example, password is not saved in shell history):
+
+```sh
 export CSCC43_DB_URL='jdbc:postgresql://localhost:5432/cscc43_project'
-export CSCC43_DB_USER='your_database_user'
-export CSCC43_DB_PASSWORD='your_database_password'
+export CSCC43_DB_USER='your_login_role'
+read -r -s -p 'Database password: ' CSCC43_DB_PASSWORD
+echo
+export CSCC43_DB_PASSWORD
+mvn -Dmaven.test.skip=true package
 ./runProgram.sh
 ```
 
-For a new, empty local database, run sql/schema.sql followed by
-social_schema.sql using psql. Both scripts define the submitted relations.
-The shared VM already has these tables: do not reinitialize it.
-sql/load_history.sql is Yifan's original history import script and expects
-the course CSV at /data/SP500History.csv on the database server. Load history
-before entering new prices.
+The script builds with a Java 21 target and runs Main. Credentials are supplied
+through the environment; .env files are not loaded automatically.
 
-Register creates an account and its default portfolio. Passwords use salted
-PBKDF2 hashes. Use the menus for portfolios, friends, lists, reviews, actual
-prices, historical plots and predictions. Portfolio and list menu option 11
-runs Yifan's statistics calculation. Plot files are SVGs in plots/.
+## Usage and assumptions
 
-Predictions fit a linear regression of closing price against elapsed calendar
-days and extend it after the last observation for the selected number of days.
-They are never written to the actual-price tables.
+Register creates a default portfolio. Passwords need 8-1024 characters. Menus
+accept the displayed IDs; enter logout or exit at any normal prompt.
+Portfolio and stock-list option 11 shows statistics for an inclusive date range.
+Historical/prediction menus print date-price rows and save SVG plots in plots/.
 
-## Integration decisions
+Predictions extend the last available observation by the requested number of
+calendar days, using at least two observations. They never become actual prices.
+Cash/holding values use the last available closing price. Missing prices are
+reported as unavailable. Undefined statistics appear as null.
 
-- PortfolioHandler delegates creation, listing, cash changes, trading and
-  valuation to the original classes. It adds atomic deletion while retaining
-  at least one portfolio per account.
-- User provides the logged-in user ID to the handlers. Statistics permissions
-  are checked before consulting StockStatistics and its cache.
-- Stock adds a previously unknown symbol atomically, then calls the original
-  DailyPriceEntry.record method. Its existing validation is retained.
-- Social handlers enforce ownership, review visibility, five-minute friendship
-  cooldown and sharing revocation. The submitted unordered-pair index is kept.
-- StockHistoryHandler checks portfolio ownership and holdings, and rejects
-  missing, non-finite or conflicting observations before plotting/prediction.
-  The original StockPrices API and its behavior are unchanged.
-- No production framework or additional runtime dependency was introduced.
-  PostgreSQL JDBC remains the original 42.7.12 dependency.
+History is read-only after import and new prices are append-only through the
+application. Statistics are cached per application connection and invalidated
+when the new-price row count changes. Restart after out-of-band data corrections.
 
-The course covers joins/subqueries and DML (Lecture 6), indexes (Lecture 7),
-RETURNING (Lecture 8), and transactions/locking (Lecture 9). PostgreSQL conflict
-handling, expression-index syntax and savepoint APIs are implementation details
-beyond those examples. The original module already uses ON CONFLICT, CTEs,
-window functions, row locks and savepoints. They are retained. New sharing
-operations lock the same friendship row used by removal, and the unordered
-index prevents simultaneous duplicate requests. Savepoints preserve
-caller-owned transactions, matching PortfolioTrade.
+## Tests and demonstration
 
-## Branches and local tests
+In a local development checkout, switch to local/integration-tests and run
+`env -u CSCC43_TEST_JDBC_URL mvn test` with Docker running. The production ZIP
+excludes tests and test dependencies. Never run automated tests against the VM.
 
-- submission/production: application and SQL, without test sources or test dependencies.
-- local/integration-tests: the same application with the complete local test suite.
-- integration/social-features: integration checkpoints retaining upstream tests.
-
-To run all tests locally with Docker Desktop running:
-
-```sh
-git switch local/integration-tests
-env -u CSCC43_TEST_JDBC_URL mvn test
-```
-
-Unsetting that variable prevents the original optional external-database test
-from being selected. Our tests provision PostgreSQL 17.7 in Testcontainers,
-initialize sql/schema.sql and social_schema.sql directly, and use a separate
-schema for each test. The container is removed after the test JVM exits.
-This differs from PostgreSQL 19 RC1 on the VM. No automated tests use the VM,
-GCP credentials or SSH tunnels.
-
-Validation: 224 tests passed, comprising 211 PostgreSQL tests and the original
-13 SQLite tests. Coverage includes permissions, cooldowns, reversed requests,
-sharing races, review visibility, rollback and caller-owned transactions,
-cash/trade integrity, price entry, plots, predictions, authentication,
-statistics/cache integration and console flows. The 13 original tests also
-passed before integration. VM behavior and the full course CSV import have
-not been tested in this integration.
-
-The production branch removes tests from its current tree, not from Yifan's
-existing Git history. New local test commits are not ancestors of that branch.
+The final local run passed 226 tests (213 PostgreSQL tests and Yifan's 13 original
+SQLite tests). Testcontainers uses PostgreSQL 17.7; the VM reports 19 RC1.
+See [demonstration and requirement checklist](DEMO.md) and [VM checks](VM_CHECKS.md).
