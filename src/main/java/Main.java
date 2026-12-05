@@ -115,16 +115,15 @@ public class Main {
               int id = Integer.parseInt(read("Portfolio id").trim());
               switch(user_input) {
                 case "2":
-                List<Holding> holdings = user.getHoldings(id);
-                BigDecimal total = BigDecimal.ZERO;
-                for (Portfolio portfolio : user.getPortfolios()) if (portfolio.portfolioId() == id) total = portfolio.cashBalance();
-                boolean complete = true;
-                for (Holding holding : holdings) {
-                  out.println(holding.symbol() + " | shares " + holding.shares() + " | last close " + holding.latestClose().orElse(null));
-                  if (holding.latestClose().isEmpty()) complete = false;
-                  else total = total.add(holding.marketValue().orElseThrow());
+                PortfolioValuation valuation = user.getPortfolioValuation(id);
+                out.println("Cash balance: " + valuation.portfolio().cashBalance());
+                for (Holding holding : valuation.holdings()) {
+                  out.println(holding.symbol() + " | shares " + holding.shares() +
+                      " | last close " + holding.latestClose().map(Object::toString).orElse("unavailable") +
+                      " | market value " + holding.marketValue().map(Object::toString).orElse("unavailable"));
                 }
-                out.println((complete ? "Total value: " : "Known value (some prices missing): ") + total);
+                out.println("Total value: " + valuation.totalValue().map(Object::toString)
+                    .orElse("unavailable (some prices missing)"));
                 break;
                 case "3": result(user.deletePortfolio(id)); break;
                 case "4": result(user.deposit(id, new BigDecimal(read("Amount").trim()))); break;
