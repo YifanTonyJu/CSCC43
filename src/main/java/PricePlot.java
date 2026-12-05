@@ -31,8 +31,9 @@ public class PricePlot {
     }
     // Give a flat series some vertical space
     if (min == max) {
-      min -= 1;
-      max += 1;
+      double padding = Math.max(1, Math.ulp(min));
+      min -= padding;
+      max += padding;
     }
     svg.append("<path d=\"M70 50 V360 H760\" fill=\"none\" stroke=\"black\"/>");
     svg.append("<text x=\"8\" y=\"58\">").append(number(max)).append("</text>");

@@ -31,6 +31,7 @@ class StockMenu {
     LocalDate to = LocalDate.parse(io.read("To yyyy-mm-dd"));
     StatisticsResult result = portfolio
         ? user.getPortfolioStatistics(id, from, to) : user.getListStatistics(id, from, to);
+    if (result.stocks().isEmpty()) io.println("No stocks in this " + (portfolio ? "portfolio" : "list"));
     for (StockResult stock : result.stocks())
       io.println(stock.symbol() + " | CV " + stock.coefficientOfVariation() + " | Beta " + stock.beta());
     for (PairResult pair : result.pairs())
@@ -41,25 +42,14 @@ class StockMenu {
     String symbol = io.read("Symbol");
     LocalDate from = LocalDate.parse(io.read("From yyyy-mm-dd"));
     LocalDate to = LocalDate.parse(io.read("To yyyy-mm-dd"));
-    List<StockPrice> prices;
-    String svg;
-    if (predict) {
-      int horizon = Integer.parseInt(io.read("Prediction days").trim());
-      if (portfolio == null) {
-        prices = user.predict(symbol, from, to, horizon);
-        svg = user.plotPrediction(symbol, from, to, horizon);
-      } else {
-        prices = user.predictForPortfolio(portfolio, symbol, from, to, horizon);
-        svg = user.plotPortfolioPrediction(portfolio, symbol, from, to, horizon);
-      }
-    } else if (portfolio == null) {
-      prices = user.getClosingPrices(symbol, from, to);
-      svg = user.plotHistory(symbol, from, to);
-    } else {
-      prices = user.getPortfolioClosingPrices(portfolio, symbol, from, to);
-      svg = user.plotPortfolioHistory(portfolio, symbol, from, to);
-    }
-    for (StockPrice price : prices) io.println(price.date + " | " + price.close);
+    int horizon = predict ? Integer.parseInt(io.read("Prediction days").trim()) : 0;
+    List<StockPrice> actual = portfolio == null
+        ? user.getClosingPrices(symbol, from, to)
+        : user.getPortfolioClosingPrices(portfolio, symbol, from, to);
+    List<StockPrice> predicted = predict
+        ? StockPredictionHandler.calculatePrediction(actual, horizon) : List.of();
+    String svg = PricePlot.draw(symbol, actual, predicted);
+    for (StockPrice price : predict ? predicted : actual) io.println(price.date + " | " + price.close);
     Files.createDirectories(plotDirectory);
     Path file = Files.createTempFile(plotDirectory, predict ? "prediction-" : "history-", ".svg");
     Files.writeString(file, svg);

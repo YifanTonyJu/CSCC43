@@ -52,7 +52,7 @@ public class StockPredictionHandler {
    * Fit close = intercept + slope * days since the first observation
    * These are calendar days, not exchange trading days. Nothing is inserted into the database.
    */
-  private List<StockPrice> calculatePrediction(List<StockPrice> prices, int horizonDays) {
+  static List<StockPrice> calculatePrediction(List<StockPrice> prices, int horizonDays) {
     if (horizonDays <= 0) throw new IllegalArgumentException("Prediction horizon must be positive");
     if (prices.size() < 2) throw new IllegalArgumentException("At least two actual prices are needed");
 
