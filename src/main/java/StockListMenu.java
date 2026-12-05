@@ -39,6 +39,10 @@ class StockListMenu {
       io.println("Please enter a valid input");
       return;
     }
+    if (choice.equals("10")) {
+      List<Integer> reviewed = user.getReviewedListIds();
+      if (!reviewed.isEmpty()) io.println("List IDs you have reviewed: " + reviewed);
+    }
     int id = Integer.parseInt(io.read("List id").trim());
     switch (choice) {
       case "2":

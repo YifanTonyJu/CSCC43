@@ -6,6 +6,14 @@ import java.util.ArrayList;
 import java.util.List;
 
 public class StockListHandler {
+  // For stocklist alias l, bind the acting user's id to both placeholders.
+  static final String ACCESSIBLE =
+      "(l.creator_id = ? OR l.visibility = 'PUBLIC' OR (l.visibility = 'SHARED' AND EXISTS ("
+          + "SELECT 1 FROM stocklistaccess a JOIN connection c "
+          + "ON (c.requester_id = l.creator_id AND c.recipient_id = a.user_id) "
+          + "OR (c.recipient_id = l.creator_id AND c.requester_id = a.user_id) "
+          + "WHERE a.list_id = l.list_id AND a.user_id = ? AND c.status = 'FRIENDS')))";
+
   private final Connection connection;
 
   public StockListHandler(Connection conn) {
@@ -192,13 +200,8 @@ public class StockListHandler {
    */
   public List<StockList> getAccessibleLists(int userId) throws SQLException {
     String getListsSql =
-        "SELECT l.* FROM stocklist AS l WHERE (l.creator_id = ? OR l.visibility = 'PUBLIC' "
-            + "OR (l.visibility = 'SHARED' AND EXISTS ( "
-            + "SELECT 1 FROM stocklistaccess AS a JOIN connection AS c "
-            + "ON (c.requester_id = l.creator_id AND c.recipient_id = a.user_id) "
-            + "OR (c.recipient_id = l.creator_id AND c.requester_id = a.user_id) "
-            + "WHERE a.list_id = l.list_id AND a.user_id = ? AND c.status = 'FRIENDS'))) "
-            + "ORDER BY l.list_id ";
+        "SELECT l.* FROM stocklist AS l WHERE " + ACCESSIBLE
+            + " ORDER BY l.list_id";
     List<StockList> lists = new ArrayList<>();
     try (PreparedStatement statement = connection.prepareStatement(getListsSql)) {
       statement.setInt(1, userId);
@@ -220,13 +223,8 @@ public class StockListHandler {
     String getContentsSql =
         "SELECT i.symbol, i.shares FROM stocklist AS l "
             + "LEFT JOIN stocklistitem AS i ON i.list_id = l.list_id "
-            + "WHERE l.list_id = ? AND (l.creator_id = ? OR l.visibility = 'PUBLIC' "
-            + "OR (l.visibility = 'SHARED' AND EXISTS ( "
-            + "SELECT 1 FROM stocklistaccess AS a JOIN connection AS c "
-            + "ON (c.requester_id = l.creator_id AND c.recipient_id = a.user_id) "
-            + "OR (c.recipient_id = l.creator_id AND c.requester_id = a.user_id) "
-            + "WHERE a.list_id = l.list_id AND a.user_id = ? AND c.status = 'FRIENDS'))) "
-            + "ORDER BY i.symbol ";
+            + "WHERE l.list_id = ? AND " + ACCESSIBLE
+            + " ORDER BY i.symbol";
     List<StockListItem> items = new ArrayList<>();
     try (PreparedStatement statement = connection.prepareStatement(getContentsSql)) {
       statement.setInt(1, listId);
@@ -250,12 +248,7 @@ public class StockListHandler {
    */
   public boolean canAccess(int userId, int listId) throws SQLException {
     String checkAccessSql =
-        "SELECT 1 FROM stocklist AS l WHERE l.list_id = ? AND (l.creator_id = ? "
-            + "OR l.visibility = 'PUBLIC' OR (l.visibility = 'SHARED' AND EXISTS ( "
-            + "SELECT 1 FROM stocklistaccess AS a JOIN connection AS c "
-            + "ON (c.requester_id = l.creator_id AND c.recipient_id = a.user_id) "
-            + "OR (c.recipient_id = l.creator_id AND c.requester_id = a.user_id) "
-            + "WHERE a.list_id = l.list_id AND a.user_id = ? AND c.status = 'FRIENDS'))) ";
+        "SELECT 1 FROM stocklist AS l WHERE l.list_id = ? AND " + ACCESSIBLE;
     try (PreparedStatement statement = connection.prepareStatement(checkAccessSql)) {
       statement.setInt(1, listId);
       statement.setInt(2, userId);

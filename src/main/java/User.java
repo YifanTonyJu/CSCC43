@@ -204,6 +204,10 @@ public class User {
     return reviews.deleteReview(requireLogin(), reviewId);
   }
 
+  List<Integer> getReviewedListIds() throws SQLException {
+    return reviews.getReviewedListIds(requireLogin());
+  }
+
   public List<Review> getVisibleReviews(int listId) throws SQLException {
     return reviews.getVisibleReviews(requireLogin(), listId);
   }

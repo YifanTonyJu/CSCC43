@@ -21,13 +21,9 @@ public class ReviewHandler {
     checkText(text);
     String insertReviewSql =
         "INSERT INTO review (reviewer_id, list_id, review_text) "
-            + "SELECT ?, l.list_id, ? FROM stocklist AS l WHERE l.list_id = ? AND (l.creator_id = ? "
-            + "OR l.visibility = 'PUBLIC' OR (l.visibility = 'SHARED' AND EXISTS ( "
-            + "SELECT 1 FROM stocklistaccess AS a JOIN connection AS c "
-            + "ON (c.requester_id = l.creator_id AND c.recipient_id = a.user_id) "
-            + "OR (c.recipient_id = l.creator_id AND c.requester_id = a.user_id) "
-            + "WHERE a.list_id = l.list_id AND a.user_id = ? AND c.status = 'FRIENDS'))) "
-            + "ON CONFLICT (reviewer_id, list_id) DO NOTHING RETURNING review_id ";
+            + "SELECT ?, l.list_id, ? FROM stocklist AS l WHERE l.list_id = ? AND "
+            + StockListHandler.ACCESSIBLE
+            + " ON CONFLICT (reviewer_id, list_id) DO NOTHING RETURNING review_id ";
     try (PreparedStatement statement = connection.prepareStatement(insertReviewSql)) {
       statement.setInt(1, userId);
       statement.setString(2, text);
@@ -69,6 +65,18 @@ public class ReviewHandler {
       statement.setInt(3, userId);
       return statement.executeUpdate() == 1;
     }
+  }
+
+  List<Integer> getReviewedListIds(int userId) throws SQLException {
+    String sql = "SELECT list_id FROM review WHERE reviewer_id = ? ORDER BY list_id";
+    List<Integer> ids = new ArrayList<>();
+    try (PreparedStatement statement = connection.prepareStatement(sql)) {
+      statement.setInt(1, userId);
+      try (ResultSet rows = statement.executeQuery()) {
+        while (rows.next()) ids.add(rows.getInt("list_id"));
+      }
+    }
+    return ids;
   }
 
   /*
