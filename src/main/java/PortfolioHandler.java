@@ -1,8 +1,14 @@
 import java.math.BigDecimal;
-import java.sql.*;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Savepoint;
 import java.util.List;
 
-/** Delegates portfolio operations to the portfolio module. */
+/*
+ * Delegates portfolio operations to the portfolio module.
+ */
 public final class PortfolioHandler {
   private final Connection connection;
 
@@ -55,7 +61,9 @@ public final class PortfolioHandler {
         new BigDecimal(price.get().toString()));
   }
 
-  /** Deletes an owned portfolio, keeping at least one portfolio for the account. */
+  /*
+   * Deletes an owned portfolio, keeping at least one portfolio for the account.
+   */
   public boolean deletePortfolio(int userId, int portfolioId) throws SQLException {
     boolean ownTransaction = connection.getAutoCommit();
     Savepoint start = null;
@@ -63,15 +71,16 @@ public final class PortfolioHandler {
     else start = connection.setSavepoint();
     try {
       // Serialize deletions for this owner so two deletions cannot remove the last portfolio.
-      String sql_get_user = "SELECT user_id FROM \"User\" WHERE user_id = ? FOR UPDATE";
-      try (PreparedStatement statement = connection.prepareStatement(sql_get_user)) {
+      String getUserSql = "SELECT user_id FROM \"User\" WHERE user_id = ? FOR UPDATE";
+      try (PreparedStatement statement = connection.prepareStatement(getUserSql)) {
         statement.setInt(1, userId);
         statement.executeQuery().close();
       }
       boolean deleted = false;
       if (Portfolio.listForUser(connection, userId).size() > 1) {
-        String sql_get_portfolio = "SELECT portfolio_id FROM portfolio WHERE portfolio_id = ? AND owner_id = ? FOR UPDATE";
-        try (PreparedStatement statement = connection.prepareStatement(sql_get_portfolio)) {
+        String getPortfolioSql =
+            "SELECT portfolio_id FROM portfolio WHERE portfolio_id = ? AND owner_id = ? FOR UPDATE";
+        try (PreparedStatement statement = connection.prepareStatement(getPortfolioSql)) {
           statement.setInt(1, portfolioId);
           statement.setInt(2, userId);
           try (ResultSet result = statement.executeQuery()) {

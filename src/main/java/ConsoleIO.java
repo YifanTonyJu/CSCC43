@@ -1,5 +1,8 @@
-import java.io.*;
-import java.util.*;
+import java.io.Console;
+import java.io.PrintStream;
+import java.util.Arrays;
+import java.util.NoSuchElementException;
+import java.util.Scanner;
 
 class ConsoleIO {
   private final Scanner scanner;

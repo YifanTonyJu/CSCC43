@@ -1,4 +1,7 @@
-import java.sql.*;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.time.LocalDate;
 import java.util.List;
 import java.math.BigDecimal;
@@ -29,7 +32,9 @@ public class User {
     stock = new Stock(conn);
   }
 
-  // Sign in only after verifying the stored hash.
+  /*
+   * Sign in only after verifying the stored hash.
+   */
   public boolean login(String name, String password) throws SQLException {
     logout();
     if (!connection.getAutoCommit()) throw new SQLException("Finish the current transaction before signing in");
@@ -45,7 +50,9 @@ public class User {
     }
   }
 
-  // Create the account and default portfolio together, then sign in
+  /*
+   * Create the account and default portfolio together, then sign in
+   */
   public boolean register(String name, String email, String password) throws SQLException {
     logout();
     if (name == null || name.isBlank() || email == null || email.isBlank() || !email.contains("@"))
@@ -55,20 +62,22 @@ public class User {
     connection.setAutoCommit(false);
     int id;
     try {
-      String sql_add_user = "INSERT INTO \"User\" (username, email, password_hash) VALUES (?, ?, ?) RETURNING user_id";
-      try (PreparedStatement stmt = connection.prepareStatement(sql_add_user)) {
-        stmt.setString(1, name);
-        stmt.setString(2, email);
-        stmt.setString(3, hash);
-        try (ResultSet rs = stmt.executeQuery()) {
-          rs.next();
-          id = rs.getInt(1);
+      String addUserSql =
+          "INSERT INTO \"User\" (username, email, password_hash) VALUES (?, ?, ?) RETURNING user_id";
+      try (PreparedStatement statement = connection.prepareStatement(addUserSql)) {
+        statement.setString(1, name);
+        statement.setString(2, email);
+        statement.setString(3, hash);
+        try (ResultSet rows = statement.executeQuery()) {
+          rows.next();
+          id = rows.getInt(1);
         }
       }
-      String sql_add_portfolio = "INSERT INTO portfolio (owner_id, name, cash_balance) VALUES (?, 'Default', 0)";
-      try (PreparedStatement stmt = connection.prepareStatement(sql_add_portfolio)) {
-        stmt.setInt(1, id);
-        stmt.executeUpdate();
+      String addPortfolioSql =
+          "INSERT INTO portfolio (owner_id, name, cash_balance) VALUES (?, 'Default', 0)";
+      try (PreparedStatement statement = connection.prepareStatement(addPortfolioSql)) {
+        statement.setInt(1, id);
+        statement.executeUpdate();
       }
       connection.commit();
     } catch (SQLException | RuntimeException e) {
@@ -101,14 +110,16 @@ public class User {
     return userId;
   }
 
-  // Look up the other user, never the acting user
+  /*
+   * Look up the other user, never the acting user
+   */
   public int findUser(String name) throws SQLException {
     requireLogin();
-    try (PreparedStatement stmt = connection.prepareStatement("SELECT user_id FROM \"User\" WHERE username = ?")) {
-      stmt.setString(1, name);
-      try (ResultSet rs = stmt.executeQuery()) {
-        if (!rs.next()) throw new IllegalArgumentException("User not found");
-        return rs.getInt(1);
+    try (PreparedStatement statement = connection.prepareStatement("SELECT user_id FROM \"User\" WHERE username = ?")) {
+      statement.setString(1, name);
+      try (ResultSet rows = statement.executeQuery()) {
+        if (!rows.next()) throw new IllegalArgumentException("User not found");
+        return rows.getInt(1);
       }
     }
   }

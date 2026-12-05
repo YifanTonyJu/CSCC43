@@ -1,4 +1,7 @@
-import java.sql.*;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.SQLException;
+import java.sql.Savepoint;
 import java.time.LocalDate;
 
 public class Stock {
@@ -8,7 +11,9 @@ public class Stock {
     connection = conn;
   }
 
-  // Add a new actual price, without changing historical prices
+  /*
+   * Add a new actual price, without changing historical prices
+   */
   public boolean addStockEntry(String symbol, LocalDate date, double open, double high, double low, double close, int volume) throws SQLException {
     if (symbol != null) symbol = symbol.strip().toUpperCase(java.util.Locale.ROOT);
     if (symbol == null || symbol.isBlank() || symbol.length() > 5 || date == null)
@@ -23,14 +28,14 @@ public class Stock {
     else start = connection.setSavepoint();
 
     try {
-      try (PreparedStatement stmt = connection.prepareStatement("INSERT INTO stock(symbol) VALUES (?) ON CONFLICT DO NOTHING")) {
-        stmt.setString(1, symbol);
-        stmt.executeUpdate();
+      try (PreparedStatement statement = connection.prepareStatement("INSERT INTO stock(symbol) VALUES (?) ON CONFLICT DO NOTHING")) {
+        statement.setString(1, symbol);
+        statement.executeUpdate();
       }
       // Serialize price entry for this stock before checking both sources
-      try (PreparedStatement stmt = connection.prepareStatement("SELECT symbol FROM stock WHERE symbol = ? FOR UPDATE")) {
-        stmt.setString(1, symbol);
-        stmt.executeQuery().close();
+      try (PreparedStatement statement = connection.prepareStatement("SELECT symbol FROM stock WHERE symbol = ? FOR UPDATE")) {
+        statement.setString(1, symbol);
+        statement.executeQuery().close();
       }
       boolean result = DailyPriceEntry.record(connection, symbol, date,
           (float)open, (float)high, (float)low, (float)close, volume);
