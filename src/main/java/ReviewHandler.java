@@ -27,12 +27,9 @@ public class ReviewHandler {
       stmt.setInt(3, listId);
       stmt.setInt(4, userId);
       stmt.setInt(5, userId);
-      ResultSet rs = stmt.executeQuery();
-      int newReviewId = -1;
-      if (rs.next()) {
-        newReviewId = rs.getInt("review_id");
+      try (ResultSet rs = stmt.executeQuery()) {
+        return rs.next() ? rs.getInt("review_id") : -1;
       }
-      return newReviewId;
     }
   }
 

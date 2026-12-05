@@ -29,42 +29,19 @@ public class User {
     stock = new Stock(conn);
   }
 
-  // Sign in only after verifying the stored hash
+  // Sign in only after verifying the stored hash.
   public boolean login(String name, String password) throws SQLException {
     logout();
     if (!connection.getAutoCommit()) throw new SQLException("Finish the current transaction before signing in");
-    return getUser(name, password) == 0;
-  }
-
-  // Returns -1 if invalid username or password, 0 if found user
-  private int getUser(String inputUsername, String inputPassword) throws SQLException {
-    if(!isValidUser(inputUsername)) {
-      return -1;
-    }
-    if(!isValidPassword(inputUsername, inputPassword)) {
-      return -1;
-    }
-    setUsername(inputUsername);
-    return 0;
-  }
-
-  private boolean isValidUser(String username) throws SQLException {
-    String sql_get_username = "SELECT user_id FROM \"User\" WHERE username = ?";
-    try (PreparedStatement stmt = connection.prepareStatement(sql_get_username)) {
-      stmt.setString(1, username);
-      ResultSet rs = stmt.executeQuery();
-      return rs.next();
-    }
-  }
-
-  private boolean isValidPassword(String username, String password) throws SQLException {
-    String sql_get_password = "SELECT user_id, password_hash FROM \"User\" WHERE username = ?";
-    try (PreparedStatement stmt = connection.prepareStatement(sql_get_password)) {
-      stmt.setString(1, username);
-      ResultSet rs = stmt.executeQuery();
-      if (!rs.next() || !Passwords.matches(password, rs.getString("password_hash"))) return false;
-      userId = rs.getInt("user_id");
-      return true;
+    String sql = "SELECT user_id, username, password_hash FROM \"User\" WHERE username = ?";
+    try (PreparedStatement statement = connection.prepareStatement(sql)) {
+      statement.setString(1, name);
+      try (ResultSet result = statement.executeQuery()) {
+        if (!result.next() || !Passwords.matches(password, result.getString("password_hash"))) return false;
+        userId = result.getInt("user_id");
+        username = result.getString("username");
+        return true;
+      }
     }
   }
 
@@ -113,10 +90,6 @@ public class User {
 
   public boolean isSignedIn() {
     return userId != 0;
-  }
-
-  private void setUsername(String username) {
-    this.username = username;
   }
 
   public String getUsername() {

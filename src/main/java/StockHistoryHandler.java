@@ -10,30 +10,22 @@ public class StockHistoryHandler {
         connection = conn;
     }
 
-  // Get actual closing prices from both price tables, including both endpoints
-  public List<StockPrice> getClosingPrices(String symbol, LocalDate from, LocalDate to) throws SQLException {
-    checkInterval(symbol, from, to);
-    List<StockPrice> prices = new ArrayList<>();
-    String sql_get_stock_history = "SELECT close, price_date AS timestamp FROM alldailyprice WHERE symbol = ? AND price_date >= ? AND price_date <= ? ORDER BY price_date";
-    try (PreparedStatement stmt = connection.prepareStatement(sql_get_stock_history)) {
-      stmt.setString(1, symbol);
-      stmt.setObject(2, from);
-      stmt.setObject(3, to);
-      ResultSet rs = stmt.executeQuery();
-      double close = 0;
-      java.sql.Date date;
-      while (rs.next()) {
-        close = rs.getDouble("close");
-        if (rs.wasNull() || !Double.isFinite(close))
-          throw new SQLException("Missing or non-finite closing price", "22003");
-        date = rs.getDate("timestamp");
-        if (!prices.isEmpty() && prices.get(prices.size() - 1).date.equals(date.toLocalDate()))
-          throw new SQLException("Conflicting prices for the same stock and date", "22000");
-        prices.add(new StockPrice(date.toLocalDate(), close));
-      }
+    // Get actual closing prices from both sources in the inclusive interval.
+    public List<StockPrice> getClosingPrices(String symbol, LocalDate from, LocalDate to) throws SQLException {
+        checkInterval(symbol, from, to);
+        List<StockPrice> prices = new ArrayList<>();
+        String sql = "SELECT price_date, close FROM alldailyprice " +
+                "WHERE symbol = ? AND price_date BETWEEN ? AND ? ORDER BY price_date";
+        try (PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setString(1, symbol);
+            statement.setObject(2, from);
+            statement.setObject(3, to);
+            try (ResultSet result = statement.executeQuery()) {
+                while (result.next()) addPrice(prices, result);
+            }
+        }
+        return prices;
     }
-    return prices;
-  }
 
     // Get prices only when this user owns the portfolio and holds this stock
     public List<StockPrice> getPortfolioClosingPrices(int userId, int portfolioId, String symbol,

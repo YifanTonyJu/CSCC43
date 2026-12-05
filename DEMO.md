@@ -30,7 +30,7 @@ to the main menu; re-enter the submenu for the next action.
 
 | Step | Menu selections and inputs | Expected result and SQL to show |
 | --- | --- | --- |
-| 1. Accounts | Register A, B and C with option 2. Log out, try a wrong password, then sign in as A with option 1. Attempt a duplicate username/email. | Default portfolio; wrong password/duplicates refused. User.register, getUser/isValidPassword; parameterized User INSERT/SELECT and default Portfolio INSERT. Passwords hashes/verifies locally. |
+| 1. Accounts | Register A, B and C with option 2. Log out, try a wrong password, then sign in as A with option 1. Attempt a duplicate username/email. | Default portfolio; wrong password/duplicates refused. User.register/login; parameterized User INSERT/SELECT and default Portfolio INSERT. Passwords hashes/verifies locally. |
 | 2. Actual data | Main 4: ZQ43A on 2024-01-01 with O/H/L/C all 10, volume 100; Jan 2 all 12; Jan 3 all 14. For ZQ43B use 20, 24, 28 on the same dates. Repeat one entry. | Six new rows, duplicate refused. Stock.addStockEntry delegates to DailyPriceEntry.record, which checks HistoricalDailyPrice before INSERT into NewDailyPrice. |
 | 3. Cash and valuation | A: 1 > 4, P, 1000; 1 > 6, P, ZQ43A, 2; repeat buy ZQ43B, 1. Then 1 > 2, P. | Cash 944.00, holdings 28.00 each, total 1000.00. Show PortfolioTrade.buy, PortfolioValuation.forUser and Holding.marketValue. Main uses the returned values. |
 | 4. Cash operations | 1 > 1 create Q. 1 > 8 transfer 100 from P to Q. 1 > 5 withdraw 25 from Q. Try withdrawing 100 from Q. Sell one ZQ43A via 1 > 7. | P cash 858.00 and remaining holdings worth 42.00, Q cash 75.00. Insufficient withdrawal refused. Show PortfolioCash.deposit/withdraw/transfer and PortfolioTrade.sell transaction SQL. |

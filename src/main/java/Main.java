@@ -26,9 +26,6 @@ public class Main {
   }
 
   public static void main(String[] args) {
-
-    Connection conn = null;
-    Scanner scanner = null;
     String url = System.getenv("CSCC43_DB_URL");
     String name = System.getenv("CSCC43_DB_USER");
     String password = System.getenv("CSCC43_DB_PASSWORD");
@@ -38,198 +35,35 @@ public class Main {
       return;
     }
 
-    try {
-      //
-      // Register the PostgreSQL driver
-      //
-      //
-      Class.forName("org.postgresql.Driver");
-
-      //
-      // Connect to the database
-      //
-      //
-      conn = DriverManager.getConnection(url, name, password);
-
-      //Going to set up command line interface for user here
-      scanner = new Scanner(System.in);
-      new Main(conn, scanner, System.out, Path.of("plots"), System.console()).run();
+    try (Connection connection = DriverManager.getConnection(url, name, password);
+         Scanner scanner = new Scanner(System.in)) {
+      new Main(connection, scanner, System.out, Path.of("plots"), System.console()).run();
     } catch (SQLException e) {
       System.err.println("Database connection failed: " + e.getSQLState());
       System.exit(1);
-    } catch (ClassNotFoundException e) {
-      System.err.println("PostgreSQL driver not found");
-      System.exit(1);
-    } finally {
-      try {
-        if (scanner != null) scanner.close();
-        if (conn != null) conn.close();
-      } catch (SQLException e) {
-        System.err.println("Database connection failed: " + e.getSQLState());
-        System.exit(1);
-      }
     }
   }
 
-  //user authentication loop
   public void run() {
     out.println("Stock Social Network");
-    String user_input = "";
-    boolean signed_in = user.isSignedIn();
-    while(!user_input.equals("exit")) {
+    while (true) {
       try {
-        if (!signed_in) {
-          //User authentication, 1: signin, 2: register
-          out.println("1. Sign in, 2. Register, exit. Exit");
-          user_input = read("Choice");
-          if (user_input.equals("1")) {
-            String name = read("Username");
-            if(user.login(name, readPassword())) signed_in = true;
-            out.println(signed_in ? "Signed in" : "Invalid username or password");
-          } else if (user_input.equals("2")) {
-            String name = read("Username");
-            String email = read("Email");
-            signed_in = user.register(name, email, readPassword());
-            out.println(signed_in ?
-            "Registered and signed in" : "Username or email already exists");
-          } else out.println("Please enter a valid input");
-        } else {
-          out.println("Signed in as " + user.getUsername());
-          out.println("1. Portfolio, 2. Stock lists, 3. Friends, 4. Add stock entry, 5. History, 6. Predictions, logout. Logout, exit. Exit");
-          user_input = read("Choice");
-          switch(user_input) {
-            case "1": {
-              for (Portfolio portfolio : user.getPortfolios())
-              out.println(portfolio.portfolioId() + " | " + portfolio.name() + " | cash " + portfolio.cashBalance());
-              out.println("1. Create, 2. View, 3. Delete, 4. Deposit, 5. Withdraw, 6. Buy, 7. Sell, 8. Transfer, 9. Holding history, 10. Holding prediction, 11. Statistics, 0. Back");
-              user_input = read("Choice");
-              if (user_input.equals("0")) break;
-              if (user_input.equals("1")) {
-                out.println("Created portfolio " + user.addPortfolio(read("Portfolio name")));
-                break;
-              }
-              if (!Set.of("2","3","4","5","6","7","8","9","10","11").contains(user_input)) {
-                out.println("Please enter a valid input");
-                break;
-              }
-              int id = Integer.parseInt(read("Portfolio id").trim());
-              switch(user_input) {
-                case "2":
-                PortfolioValuation valuation = user.getPortfolioValuation(id);
-                out.println("Cash balance: " + valuation.portfolio().cashBalance());
-                for (Holding holding : valuation.holdings()) {
-                  out.println(holding.symbol() + " | shares " + holding.shares() +
-                      " | last close " + holding.latestClose().map(Object::toString).orElse("unavailable") +
-                      " | market value " + holding.marketValue().map(Object::toString).orElse("unavailable"));
-                }
-                out.println("Total value: " + valuation.totalValue().map(Object::toString)
-                    .orElse("unavailable (some prices missing)"));
-                break;
-                case "3": result(user.deletePortfolio(id)); break;
-                case "4": result(user.deposit(id, new BigDecimal(read("Amount").trim()))); break;
-                case "5": result(user.withdraw(id, new BigDecimal(read("Amount").trim()))); break;
-                case "6": result(user.buyStock(id, read("Symbol"), Integer.parseInt(read("Shares").trim()))); break;
-                case "7": result(user.sellStock(id, read("Symbol"), Integer.parseInt(read("Shares").trim()))); break;
-                case "8": result(user.transfer(id, Integer.parseInt(read("Destination portfolio id").trim()), new BigDecimal(read("Amount").trim()))); break;
-                case "9": prices(false, id); break;
-                case "10": prices(true, id); break;
-                case "11": statistics(id, true); break;
-                default: out.println("Please enter a valid input");
-              }
-              break;
-            }
-            case "2": {
-              for (StockList list : user.getAccessibleLists())
-              out.println(list.listId + " | " + list.name + " | " + list.visibility + " | creator " + list.creatorId);
-              out.println("1. Create list, 2. View contents, 3. Delete list, 4. Add stock, 5. Update quantity, 6. Remove stock, 7. Visibility, 8. Share, 9. Unshare, 10. Reviews, 11. Statistics, 0. Back");
-              user_input = read("Choice");
-              if (user_input.equals("0")) break;
-              if (user_input.equals("1")) {
-                out.println("Created list " + user.createList(read("List name")));
-                break;
-              }
-              if (!Set.of("2","3","4","5","6","7","8","9","10","11").contains(user_input)) {
-                out.println("Please enter a valid input");
-                break;
-              }
-              int id = Integer.parseInt(read("List id").trim());
-              switch(user_input) {
-                case "2":
-                for (StockListItem item : user.getContents(id)) out.println(item.symbol + " | shares " + item.shares);
-                break;
-                case "3": result(user.deleteList(id)); break;
-                case "4": result(user.addStock(id, read("Symbol"), Integer.parseInt(read("Shares").trim()))); break;
-                case "5": result(user.updateShares(id, read("Symbol"), Integer.parseInt(read("Shares").trim()))); break;
-                case "6": result(user.removeStock(id, read("Symbol"))); break;
-                case "7": result(user.changeVisibility(id, Visibility.valueOf(read("PRIVATE, SHARED or PUBLIC").toUpperCase(Locale.ROOT)))); break;
-                case "8":
-                result(user.shareWithFriend(id, user.findUser(read("Friend username"))));
-                out.println("Sharing permissions take effect when the list visibility is SHARED");
-                break;
-                case "9": result(user.revokeAccess(id, user.findUser(read("Username")))); break;
-                case "11": statistics(id, false); break;
-                case "10": {
-                  for (Review review : user.getVisibleReviews(id))
-                  out.println(review.reviewId + " | author " + review.reviewerId + " | " + review.text);
-                  out.println("1. Add review, 2. Edit review, 3. Delete review, 0. Back");
-                  user_input = read("Choice");
-                  switch(user_input) {
-                    case "1":
-                    int reviewId = user.createReview(id, read("Review text"));
-                    out.println(reviewId < 0 ? "Review not created: no access or already reviewed" : "Created review " + reviewId);
-                    break;
-                    case "2": result(user.editReview(Integer.parseInt(read("Review id").trim()), read("Review text"))); break;
-                    case "3": result(user.deleteReview(Integer.parseInt(read("Review id").trim()))); break;
-                    case "0": break;
-                    default: out.println("Please enter a valid input");
-                  }
-                  break;
-                }
-                default: out.println("Please enter a valid input");
-              }
-              break;
-            }
-            case "3": {
-              out.println("1. Add friend, 2. View friends, 3. Incoming requests, 4. Outgoing requests, 5. Accept, 6. Reject, 7. Remove friend, 0. Back");
-              user_input = read("Choice");
-              switch(user_input) {
-                case "1": result(user.makeRequest(user.findUser(read("Username")))); break;
-                case "2":
-                for (Friend friend : user.getFriends()) out.println(friend.userId + " | " + friend.username);
-                break;
-                case "3":
-                for (FriendRequest request : user.getIncomingRequests())
-                out.println("From user " + request.requesterId + " at " + request.requestedAt);
-                break;
-                case "4":
-                for (FriendRequest request : user.getOutgoingRequests())
-                out.println("To user " + request.recipientId + " at " + request.requestedAt);
-                break;
-                case "5": result(user.acceptRequest(user.findUser(read("Requester username")))); break;
-                case "6": result(user.rejectRequest(user.findUser(read("Requester username")))); break;
-                case "7": result(user.removeFriend(user.findUser(read("Friend username")))); break;
-                case "0": break;
-                default: out.println("Please enter a valid input");
-              }
-              break;
-            }
-            case "4": {
-              String symbol = read("Symbol");
-              LocalDate date = LocalDate.parse(read("Date yyyy-mm-dd"));
-              double open = Double.parseDouble(read("Open"));
-              double high = Double.parseDouble(read("High"));
-              double low = Double.parseDouble(read("Low"));
-              double close = Double.parseDouble(read("Close"));
-              result(user.addStockEntry(symbol, date, open, high, low, close, Integer.parseInt(read("Volume").trim())));
-              break;
-            }
-            case "5": prices(false, null); break;
-            case "6": prices(true, null); break;
-            default: out.println("Please enter a valid input");
-          }
+        if (!user.isSignedIn()) {
+          signInMenu();
+          continue;
+        }
+        out.println("Signed in as " + user.getUsername());
+        out.println("1. Portfolio, 2. Stock lists, 3. Friends, 4. Add stock entry, 5. History, 6. Predictions, logout. Logout, exit. Exit");
+        switch (read("Choice")) {
+          case "1": portfolioMenu(); break;
+          case "2": stockListMenu(); break;
+          case "3": friendMenu(); break;
+          case "4": stockEntry(); break;
+          case "5": prices(false, null); break;
+          case "6": prices(true, null); break;
+          default: out.println("Please enter a valid input");
         }
       } catch (LoggedOut e) {
-        signed_in = false;
         user.logout();
         out.println("Logged out");
       } catch (NoSuchElementException e) {
@@ -249,6 +83,147 @@ public class Main {
         out.println("Could not save plot: " + e.getMessage());
       }
     }
+  }
+
+  private void signInMenu() throws SQLException {
+    out.println("1. Sign in, 2. Register, exit. Exit");
+    String choice = read("Choice");
+    if (choice.equals("1")) {
+      String name = read("Username");
+      out.println(user.login(name, readPassword()) ? "Signed in" : "Invalid username or password");
+    } else if (choice.equals("2")) {
+      String name = read("Username");
+      String email = read("Email");
+      out.println(user.register(name, email, readPassword()) ?
+          "Registered and signed in" : "Username or email already exists");
+    } else {
+      out.println("Please enter a valid input");
+    }
+  }
+
+  private void portfolioMenu() throws SQLException, IOException {
+    for (Portfolio portfolio : user.getPortfolios())
+      out.println(portfolio.portfolioId() + " | " + portfolio.name() + " | cash " + portfolio.cashBalance());
+    out.println("1. Create, 2. View, 3. Delete, 4. Deposit, 5. Withdraw, 6. Buy, 7. Sell, 8. Transfer, 9. Holding history, 10. Holding prediction, 11. Statistics, 0. Back");
+    String choice = read("Choice");
+    if (choice.equals("0")) return;
+    if (choice.equals("1")) {
+      out.println("Created portfolio " + user.addPortfolio(read("Portfolio name")));
+      return;
+    }
+    if (!Set.of("2","3","4","5","6","7","8","9","10","11").contains(choice)) {
+      out.println("Please enter a valid input");
+      return;
+    }
+    int id = Integer.parseInt(read("Portfolio id").trim());
+    switch (choice) {
+      case "2":
+        PortfolioValuation valuation = user.getPortfolioValuation(id);
+        out.println("Cash balance: " + valuation.portfolio().cashBalance());
+        for (Holding holding : valuation.holdings()) {
+          out.println(holding.symbol() + " | shares " + holding.shares() +
+              " | last close " + holding.latestClose().map(Object::toString).orElse("unavailable") +
+              " | market value " + holding.marketValue().map(Object::toString).orElse("unavailable"));
+        }
+        out.println("Total value: " + valuation.totalValue().map(Object::toString)
+            .orElse("unavailable (some prices missing)"));
+        break;
+      case "3": result(user.deletePortfolio(id)); break;
+      case "4": result(user.deposit(id, new BigDecimal(read("Amount").trim()))); break;
+      case "5": result(user.withdraw(id, new BigDecimal(read("Amount").trim()))); break;
+      case "6": result(user.buyStock(id, read("Symbol"), Integer.parseInt(read("Shares").trim()))); break;
+      case "7": result(user.sellStock(id, read("Symbol"), Integer.parseInt(read("Shares").trim()))); break;
+      case "8": result(user.transfer(id, Integer.parseInt(read("Destination portfolio id").trim()), new BigDecimal(read("Amount").trim()))); break;
+      case "9": prices(false, id); break;
+      case "10": prices(true, id); break;
+      case "11": statistics(id, true); break;
+      default: out.println("Please enter a valid input");
+    }
+  }
+
+  private void stockListMenu() throws SQLException, IOException {
+    for (StockList list : user.getAccessibleLists())
+      out.println(list.listId + " | " + list.name + " | " + list.visibility + " | creator " + list.creatorId);
+    out.println("1. Create list, 2. View contents, 3. Delete list, 4. Add stock, 5. Update quantity, 6. Remove stock, 7. Visibility, 8. Share, 9. Unshare, 10. Reviews, 11. Statistics, 0. Back");
+    String choice = read("Choice");
+    if (choice.equals("0")) return;
+    if (choice.equals("1")) {
+      out.println("Created list " + user.createList(read("List name")));
+      return;
+    }
+    if (!Set.of("2","3","4","5","6","7","8","9","10","11").contains(choice)) {
+      out.println("Please enter a valid input");
+      return;
+    }
+    int id = Integer.parseInt(read("List id").trim());
+    switch (choice) {
+      case "2":
+        for (StockListItem item : user.getContents(id)) out.println(item.symbol + " | shares " + item.shares);
+          break;
+      case "3": result(user.deleteList(id)); break;
+      case "4": result(user.addStock(id, read("Symbol"), Integer.parseInt(read("Shares").trim()))); break;
+      case "5": result(user.updateShares(id, read("Symbol"), Integer.parseInt(read("Shares").trim()))); break;
+      case "6": result(user.removeStock(id, read("Symbol"))); break;
+      case "7": result(user.changeVisibility(id, Visibility.valueOf(read("PRIVATE, SHARED or PUBLIC").toUpperCase(Locale.ROOT)))); break;
+      case "8":
+        result(user.shareWithFriend(id, user.findUser(read("Friend username"))));
+        out.println("Sharing permissions take effect when the list visibility is SHARED");
+        break;
+      case "9": result(user.revokeAccess(id, user.findUser(read("Username")))); break;
+      case "11": statistics(id, false); break;
+      case "10": {
+        for (Review review : user.getVisibleReviews(id))
+          out.println(review.reviewId + " | author " + review.reviewerId + " | " + review.text);
+        out.println("1. Add review, 2. Edit review, 3. Delete review, 0. Back");
+        choice = read("Choice");
+        switch (choice) {
+          case "1":
+            int reviewId = user.createReview(id, read("Review text"));
+            out.println(reviewId < 0 ? "Review not created: no access or already reviewed" : "Created review " + reviewId);
+            break;
+          case "2": result(user.editReview(Integer.parseInt(read("Review id").trim()), read("Review text"))); break;
+          case "3": result(user.deleteReview(Integer.parseInt(read("Review id").trim()))); break;
+          case "0": break;
+          default: out.println("Please enter a valid input");
+        }
+        break;
+      }
+      default: out.println("Please enter a valid input");
+    }
+  }
+
+  private void friendMenu() throws SQLException {
+    out.println("1. Add friend, 2. View friends, 3. Incoming requests, 4. Outgoing requests, 5. Accept, 6. Reject, 7. Remove friend, 0. Back");
+    String choice = read("Choice");
+    switch (choice) {
+      case "1": result(user.makeRequest(user.findUser(read("Username")))); break;
+      case "2":
+        for (Friend friend : user.getFriends()) out.println(friend.userId + " | " + friend.username);
+          break;
+      case "3":
+        for (FriendRequest request : user.getIncomingRequests())
+          out.println("From user " + request.requesterId + " at " + request.requestedAt);
+        break;
+      case "4":
+        for (FriendRequest request : user.getOutgoingRequests())
+          out.println("To user " + request.recipientId + " at " + request.requestedAt);
+        break;
+      case "5": result(user.acceptRequest(user.findUser(read("Requester username")))); break;
+      case "6": result(user.rejectRequest(user.findUser(read("Requester username")))); break;
+      case "7": result(user.removeFriend(user.findUser(read("Friend username")))); break;
+      case "0": break;
+      default: out.println("Please enter a valid input");
+    }
+  }
+
+  private void stockEntry() throws SQLException {
+    String symbol = read("Symbol");
+    LocalDate date = LocalDate.parse(read("Date yyyy-mm-dd"));
+    double open = Double.parseDouble(read("Open"));
+    double high = Double.parseDouble(read("High"));
+    double low = Double.parseDouble(read("Low"));
+    double close = Double.parseDouble(read("Close"));
+    result(user.addStockEntry(symbol, date, open, high, low, close, Integer.parseInt(read("Volume").trim())));
   }
 
   private void statistics(int id, boolean portfolio) throws SQLException {
@@ -285,7 +260,7 @@ public class Main {
       svg = user.plotPortfolioHistory(portfolio, symbol, from, to);
     }
     for (StockPrice price : prices) out.println(price.date + " | " + price.close);
-    Files.createDirectories(plotDirectory);
+      Files.createDirectories(plotDirectory);
     Path file = Files.createTempFile(plotDirectory, predict ? "prediction-" : "history-", ".svg");
     Files.writeString(file, svg);
     out.println("Plot saved: " + file.toAbsolutePath());
