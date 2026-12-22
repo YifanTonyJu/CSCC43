@@ -1,0 +1,93 @@
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
+
+public class StockHistoryHandler {
+  private final Connection connection;
+
+  public StockHistoryHandler(Connection conn) {
+    connection = conn;
+  }
+
+  /*
+   * Get actual closing prices from both sources in the inclusive interval.
+   */
+  public List<StockPrice> getClosingPrices(String symbol, LocalDate from, LocalDate to) throws SQLException {
+    checkInterval(symbol, from, to);
+    List<StockPrice> prices = new ArrayList<>();
+    String sql =
+        "SELECT price_date, close FROM alldailyprice "
+            + "WHERE symbol = ? AND price_date BETWEEN ? AND ? ORDER BY price_date";
+    try (PreparedStatement statement = connection.prepareStatement(sql)) {
+      statement.setString(1, symbol);
+      statement.setObject(2, from);
+      statement.setObject(3, to);
+      try (ResultSet result = statement.executeQuery()) {
+        while (result.next()) addPrice(prices, result);
+      }
+    }
+    return prices;
+  }
+
+  /*
+   * Get prices only when this user owns the portfolio and holds this stock
+   */
+  public List<StockPrice> getPortfolioClosingPrices(int userId, int portfolioId, String symbol,
+      LocalDate from, LocalDate to) throws SQLException {
+    checkInterval(symbol, from, to);
+    String getPricesSql =
+        "SELECT d.price_date, d.close FROM portfolio AS p "
+            + "JOIN portfolioholding AS h ON h.portfolio_id = p.portfolio_id "
+            + "LEFT JOIN alldailyprice AS d ON d.symbol = h.symbol AND d.price_date >= ? "
+            + "AND d.price_date <= ? "
+            + "WHERE p.portfolio_id = ? AND p.owner_id = ? AND h.symbol = ? ORDER BY d.price_date";
+    List<StockPrice> prices = new ArrayList<>();
+    try (PreparedStatement statement = connection.prepareStatement(getPricesSql)) {
+      statement.setObject(1, from);
+      statement.setObject(2, to);
+      statement.setInt(3, portfolioId);
+      statement.setInt(4, userId);
+      statement.setString(5, symbol);
+      try (ResultSet rows = statement.executeQuery()) {
+        if (!rows.next()) throw new SecurityException("Portfolio or holding is missing or not accessible");
+        do {
+          if (rows.getDate("price_date") != null) addPrice(prices, rows);
+        } while (rows.next());
+      }
+    }
+    return prices;
+  }
+
+  /*
+   * Generate the history plot as SVG
+   */
+  public String plotHistory(String symbol, LocalDate from, LocalDate to) throws SQLException {
+    return PricePlot.draw(symbol, getClosingPrices(symbol, from, to), new ArrayList<>());
+  }
+
+  public String plotPortfolioHistory(int userId, int portfolioId, String symbol,
+      LocalDate from, LocalDate to) throws SQLException {
+    return PricePlot.draw(symbol, getPortfolioClosingPrices(userId, portfolioId, symbol, from, to), new ArrayList<>());
+  }
+
+  private void checkInterval(String symbol, LocalDate from, LocalDate to) {
+    if (symbol == null || symbol.isBlank() || symbol.length() > 5)
+      throw new IllegalArgumentException("Stock symbol must contain 1 to 5 characters");
+    if (from == null || to == null || from.isAfter(to))
+      throw new IllegalArgumentException("Invalid date interval");
+  }
+
+  private void addPrice(List<StockPrice> prices, ResultSet rows) throws SQLException {
+    LocalDate date = rows.getDate("price_date").toLocalDate();
+    double close = rows.getDouble("close");
+    if (rows.wasNull() || !Double.isFinite(close))
+      throw new SQLException("Missing or non-finite closing price", "22003");
+    if (!prices.isEmpty() && prices.get(prices.size() - 1).date.equals(date))
+      throw new SQLException("Conflicting prices for the same stock and date", "22000");
+    prices.add(new StockPrice(date, close));
+  }
+}
